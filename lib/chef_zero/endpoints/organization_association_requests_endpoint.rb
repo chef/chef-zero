@@ -11,6 +11,10 @@ module ChefZero
         orgname = request.rest_path[1]
         id = "#{username}-#{orgname}"
 
+        unless exists_data?(request, [ "users", username ])
+          raise RestErrorResponse.new(404, "Could not find user #{username}")
+        end
+
         if exists_data?(request, [ "organizations", orgname, "users", username ])
           raise RestErrorResponse.new(409, "User #{username} is already in organization #{orgname}")
         end
