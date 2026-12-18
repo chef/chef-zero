@@ -123,7 +123,7 @@ module ChefZero
               COOKBOOK_SEGMENTS.each { |seg| cookbook[seg] ||= [] }
 
               cookbook["all_files"].each do |file|
-                segment, name = file["name"].split("/")
+                segment, name = file["name"].split("/", 2)
 
                 # root_files have no segment prepended
                 if name.nil?
