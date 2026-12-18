@@ -5,6 +5,8 @@ module ChefZero
   module Endpoints
     # /users, /organizations/ORG/clients or /organizations/ORG/users
     class ActorsEndpoint < RestListEndpoint
+      VERBOSE_FIELDS = %w{email first_name last_name display_name}.freeze
+
       def get(request)
         response = super(request)
 
@@ -16,14 +18,15 @@ module ChefZero
           response[2] = filter("email", value, request, response[2], insensitive: true)
         end
 
-        if request.query_params["verbose"]
+        # Like Chef Infra Server, the verbose user listing has only these
+        # fields: never the password or keys.
+        if request.query_params["verbose"] && request.rest_path == [ "users" ]
           results = parse_json(response[2])
           results.each do |name, url|
             record = get_data(request, request.rest_path + [ name ], :nil)
             if record
               record = parse_json(record)
-              record = ChefData::DataNormalizer.normalize_user(record, name, identity_keys, server.options[:osc_compat])
-              results[name] = record
+              results[name] = VERBOSE_FIELDS.to_h { |field| [ field, record[field] || "" ] }
             end
           end
           response[2] = to_json(results)
