@@ -63,7 +63,13 @@ module ChefZero
         relative_parts, normalize_proc =
           case index
           when "client"
-            [ ["clients"], Proc.new { |client, name| ChefData::DataNormalizer.normalize_client(client, name, orgname) } ]
+            [ ["clients"], Proc.new do |client, name|
+              client = ChefData::DataNormalizer.normalize_client(client, name, orgname)
+              # Under API v1 erchef leaves public_key out of clients, in search
+              # results as in GET /clients/NAME.
+              client.delete("public_key") unless request.api_v0?
+              client
+            end ]
           when "node"
             [ ["nodes"], Proc.new { |node, name| ChefData::DataNormalizer.normalize_node(node, name) } ]
           when "environment"
