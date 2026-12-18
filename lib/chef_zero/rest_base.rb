@@ -325,6 +325,25 @@ module ChefZero
         name =~ /[+ !]/
     end
 
+    # Remove the association between policy_name and every policy group that
+    # points at it, as the Chef Infra Server's foreign keys do when a policy or
+    # one of its revisions is deleted. When revision_ids is given, only groups
+    # that point at one of those revisions lose the association.
+    def remove_policy_from_groups(request, policy_name, revision_ids = nil)
+      groups_path = request.rest_path[0..1] + ["policy_groups"]
+      list_data_or_else(request, groups_path, []).each do |group_name|
+        association_path = groups_path + [group_name, "policies", policy_name]
+        next unless exists_data?(request, association_path)
+
+        if revision_ids
+          revision_id = parse_json(get_data(request, association_path))
+          next unless revision_ids.include?(revision_id)
+        end
+
+        delete_data(request, association_path)
+      end
+    end
+
     def self.rfc2396_parser
       @parser ||= URI::RFC2396_Parser.new
     end
