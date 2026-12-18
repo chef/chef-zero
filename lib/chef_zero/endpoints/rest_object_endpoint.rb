@@ -32,7 +32,8 @@ module ChefZero
             return error(409, "Cannot rename '#{request.rest_path[-1]}' to '#{key}': '#{key}' already exists")
           end
           delete_data(request)
-          already_json_response(201, populate_defaults(request, request.body))
+          location = build_uri(request.base_uri, request.rest_path[0..-2] + [ key ])
+          already_json_response(201, populate_defaults(request, request.body), headers: { "Location" => location })
         else
           set_data(request, request.rest_path, request.body)
           already_json_response(200, populate_defaults(request, request.body))

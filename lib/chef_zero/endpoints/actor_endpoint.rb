@@ -90,7 +90,7 @@ module ChefZero
 
           response.delete("password")
 
-          json_response(result[0], response)
+          json_response(result[0], response, headers: result[1].slice("Location"))
         else
           result
         end
