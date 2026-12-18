@@ -33,4 +33,32 @@ describe ChefZero::Solr::SolrParser do
     search_for("foo:[c TO *]").size.should eq(1)
     search_for("foo:[* TO *]").size.should eq(2)
   end
+
+  context "nested attributes" do
+    let(:all_docs) do
+      [ChefZero::Solr::SolrDoc.new({ "languages" => { "ruby" => { "version" => "3.4" } } }, "with_ruby"),
+       ChefZero::Solr::SolrDoc.new({ "languages" => { "python" => { "version" => "3.12" } } }, "with_python")]
+    end
+
+    def ids_for(query)
+      search_for(query).map { |doc| doc["X_CHEF_id_CHEF_X"].first }
+    end
+
+    it "indexes a nested key as a value of its parent path" do
+      expect(ids_for("languages_ruby:*")).to eq %w{with_ruby}
+      expect(ids_for("languages_ruby:version")).to eq %w{with_ruby}
+      expect(ids_for("languages:ruby")).to eq %w{with_ruby}
+      expect(ids_for("ruby:version")).to eq %w{with_ruby}
+    end
+
+    it "indexes leaf values under the full path and the leaf key" do
+      expect(ids_for("languages_ruby_version:3.4")).to eq %w{with_ruby}
+      expect(ids_for("version:3.4")).to eq %w{with_ruby}
+    end
+
+    it "does not index a serialized hash as a value" do
+      expect(ids_for("languages:version")).to eq []
+      expect(ids_for("languages_ruby:3.4")).to eq []
+    end
+  end
 end

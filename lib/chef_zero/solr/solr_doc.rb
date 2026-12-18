@@ -14,7 +14,7 @@ module ChefZero
 
       def matching_values(&block)
         result = []
-        key_values(nil, @json) do |key, value|
+        expand([], @json) do |key, value|
           if yield(key)
             result << value.to_s
           end
@@ -29,24 +29,30 @@ module ChefZero
 
       private
 
-      def key_values(key_so_far, value, &block)
-        if value.is_a?(Hash)
+      # Mirrors erchef's chef_index_expand: a leaf value is indexed under its
+      # full key path joined with "_" and under its own key, and every hash key
+      # is also indexed as a value of its parent path, so languages_ruby:* finds
+      # nodes with any languages.ruby attribute. Hashes and arrays themselves
+      # are not indexed as values.
+      def expand(path, value, &block)
+        case value
+        when Hash
           value.each_pair do |child_key, child_value|
-            yield(child_key, child_value.to_s)
-            if key_so_far
-              new_key = "#{key_so_far}_#{child_key}"
-              key_values(new_key, child_value, &block)
-            else
-              key_values(child_key, child_value, &block) if child_value.is_a?(Hash) || child_value.is_a?(Array)
-            end
+            add_key_value(path, child_key.to_s, &block)
+            expand(path + [child_key.to_s], child_value, &block)
           end
-        elsif value.is_a?(Array)
-          value.each do |child_value|
-            key_values(key_so_far, child_value, &block)
-          end
+        when Array
+          value.each { |child_value| expand(path, child_value, &block) }
         else
-          yield(key_so_far || "text", value.to_s)
+          add_key_value(path, value.to_s, &block)
         end
+      end
+
+      def add_key_value(path, value)
+        return if path.empty?
+
+        yield(path.join("_"), value)
+        yield(path.last, value) if path.size > 1
       end
     end
   end
