@@ -59,6 +59,7 @@ module ChefZero
         policyfile_data = parse_json(get_data(request))
         policyfile_data = ChefData::DataNormalizer.normalize_policy(policyfile_data, request.rest_path[3], request.rest_path[5])
         delete_data(request)
+        remove_policy_from_groups(request, request.rest_path[3], [request.rest_path[5]])
         json_response(200, policyfile_data)
       end
     end

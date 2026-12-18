@@ -17,6 +17,7 @@ module ChefZero
         data = { revisions: hashify_list(revisions) }
 
         delete_data_dir(request, nil, :recursive)
+        remove_policy_from_groups(request, request.rest_path[3])
         json_response(200, data)
       end
     end
