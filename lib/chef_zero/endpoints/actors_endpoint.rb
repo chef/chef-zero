@@ -43,7 +43,7 @@ module ChefZero
           private_key, public_key = server.gen_key_pair
           request_body["public_key"] = public_key
           request.body = to_json(request_body)
-        elsif skip_key_create
+        elsif skip_key_create && !public_key
           request_body["public_key"] = nil
           request.body = to_json(request_body)
         end
