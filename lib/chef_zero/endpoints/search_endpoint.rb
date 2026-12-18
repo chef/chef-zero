@@ -177,7 +177,7 @@ module ChefZero
 
         case source
         when nil
-          dest
+          return dest
         when Hash
           source.each do |src_key, src_value|
             if dest.is_a?(Hash)
