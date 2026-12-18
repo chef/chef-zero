@@ -8,6 +8,11 @@ module ChefZero
     class EnvironmentCookbookVersionsEndpoint < RestBase
 
       def post(request)
+        # depsolve records why it failed in these; one endpoint object serves
+        # every request, so clear what an earlier request left behind.
+        @last_missing_dep = nil
+        @last_constraint_failure = nil
+
         cookbook_names = list_data(request, request.rest_path[0..1] + ["cookbooks"])
 
         # Get the list of cookbooks and versions desired by the runlist
