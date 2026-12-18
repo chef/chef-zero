@@ -15,7 +15,16 @@ module ChefZero
         else
           num_versions = 1
         end
-        json_response(200, format_cookbooks_list(request, all_cookbooks_list(request), constraints, num_versions))
+        cookbooks = all_cookbooks_list(request)
+
+        # Like the Chef Infra Server, leave out cookbooks that have no version
+        # the environment allows, unless that is every cookbook; then list
+        # them all with no versions.
+        allowed = []
+        filter_cookbooks(cookbooks, constraints) { |name, versions| allowed << name unless versions.empty? }
+        cookbooks = cookbooks.slice(*allowed) unless allowed.empty?
+
+        json_response(200, format_cookbooks_list(request, cookbooks, constraints, num_versions))
       end
     end
   end
