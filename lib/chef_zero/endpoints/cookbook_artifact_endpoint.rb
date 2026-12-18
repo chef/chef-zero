@@ -11,7 +11,7 @@ module ChefZero
         versions = []
 
         list_data(request).each do |identifier|
-          artifact_url = build_uri(request.base_uri, request.rest_path + [cookbook_name, identifier])
+          artifact_url = build_uri(request.base_uri, request.rest_path + [identifier])
           versions << { url: artifact_url, identifier: identifier }
         end
 
