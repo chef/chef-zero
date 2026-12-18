@@ -1,5 +1,6 @@
 require "ffi_yajl" unless defined?(FFI_Yajl)
 require_relative "../rest_base"
+require_relative "organization_user_base"
 
 module ChefZero
   module Endpoints
@@ -34,7 +35,7 @@ module ChefZero
         else
           raise RestErrorResponse.new(400, "response parameter was missing or set to the wrong value (must be accept or reject)")
         end
-        json_response(200, { "organization" => { "name" => orgname } })
+        json_response(200, OrganizationUserBase.invitation(id, orgname, username))
       end
     end
   end

@@ -1,5 +1,6 @@
 require "ffi_yajl" unless defined?(FFI_Yajl)
 require_relative "../rest_base"
+require_relative "organization_user_base"
 
 module ChefZero
   module Endpoints
@@ -15,7 +16,7 @@ module ChefZero
         username = $1
         path = request.rest_path[0..-2] + [username]
         delete_data(request, path)
-        json_response(200, { "id" => id, "username" => username })
+        json_response(200, OrganizationUserBase.invitation(id, orgname, username))
       end
     end
   end
