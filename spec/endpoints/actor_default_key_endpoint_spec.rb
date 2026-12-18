@@ -71,6 +71,15 @@ describe ChefZero::Endpoints::ActorDefaultKeyEndpoint do
         expect(code).to eq "200"
         expect(request(:get, path)[1]["public_key"]).to eq @original["public_key"]
       end
+
+      it "answers 404 and creates nothing when the actor has no default key" do
+        code, = request(:delete, path)
+        expect(code).to eq "200"
+        code, body = request(:put, path, "name" => "default", "create_key" => true)
+        expect(code).to eq "404"
+        expect(body["error"]).to eq ["There is no key named default associated with #{name}."]
+        expect(request(:get, path)[0]).to eq "404"
+      end
     end
   end
 end
