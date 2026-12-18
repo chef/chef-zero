@@ -39,14 +39,35 @@ module ChefZero
         json_response(200, default_public_key)
       end
 
+      # Like Chef Infra Server, `create_key: true` generates a new key pair and
+      # returns its private half, and the response is the request body with
+      # create_key removed. A body with neither create_key nor public_key keeps
+      # the existing key. Updating a default key the actor doesn't have is a
+      # 404, as it is for any other missing key.
       def put(request)
         # 404 if actor doesn't exist
         actor_data = get_actor_data(request)
+        if actor_data["public_key"].nil?
+          raise RestErrorResponse.new(404, "There is no key named #{DEFAULT_PUBLIC_KEY_NAME} associated with #{request.rest_path[-3]}.")
+        end
 
-        new_public_key = parse_json(request.body)["public_key"]
-        actor_data["public_key"] = new_public_key
+        request_body = parse_json(request.body)
+        response_body = request_body.reject { |key, _| key == "create_key" }
 
-        set_data(request, actor_path(request), to_json(actor_data))
+        if request_body["create_key"]
+          private_key, public_key = server.gen_key_pair
+          response_body["private_key"] = private_key
+          response_body["public_key"] = public_key
+        else
+          public_key = request_body["public_key"]
+        end
+
+        unless public_key.nil?
+          actor_data["public_key"] = public_key
+          set_data(request, actor_path(request), to_json(actor_data))
+        end
+
+        json_response(200, response_body)
       end
 
       private
