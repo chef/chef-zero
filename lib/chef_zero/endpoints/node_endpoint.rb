@@ -17,6 +17,9 @@ module ChefZero
           return error(400, "Field 'policy_group' invalid", pretty: false)
         end
 
+        # Nodes cannot be renamed
+        return error(400, "Node name mismatch.") if is_rename?(request)
+
         super(request)
       end
 
