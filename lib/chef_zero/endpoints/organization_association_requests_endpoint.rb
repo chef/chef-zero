@@ -16,7 +16,15 @@ module ChefZero
         end
 
         create_data(request, request.rest_path, username, "{}")
-        json_response(201, { "uri" => build_uri(request.base_uri, request.rest_path + [ id ]) })
+
+        user = get_data(request, [ "users", username ], :nil)
+        user = user ? FFI_Yajl::Parser.parse(user) : {}
+        json_response(201, {
+          "uri" => build_uri(request.base_uri, request.rest_path + [ id ]),
+          "organization_user" => { "username" => request.requestor },
+          "organization" => { "name" => orgname },
+          "user" => { "email" => user["email"], "first_name" => user["first_name"] },
+        })
       end
 
       def get(request)
