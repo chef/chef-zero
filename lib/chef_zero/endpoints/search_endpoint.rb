@@ -115,7 +115,8 @@ module ChefZero
         solr_query = ChefZero::Solr::SolrParser.new(query_string).parse
         sort_string = request.query_params["sort"]
         start = request.query_params["start"].to_i
-        rows = request.query_params["rows"].to_i
+        # Like erchef, return at most 1000 rows unless asked for a different number.
+        rows = (request.query_params["rows"] || 1000).to_i
 
         # Get the search container
         container, expander = search_container(request, index, orgname)
@@ -140,15 +141,9 @@ module ChefZero
         end
 
         {
-          # Paginate
-          #
-          # Slice the array based on the value of the "rows" query parameter. If
-          # this is a positive integer, we'll get the number of rows asked for.
-          # If it's nil, we'll get -1, which gives us all of the elements.
-          #
-          # Do the same for "start", which will start at 0 if that value is not
-          # given.
-          "rows" => result[start..(rows - 1)],
+          # Paginate: "rows" results beginning at index "start". A start past the
+          # end returns no rows rather than nil.
+          "rows" => result[start, rows] || [],
           # Also return start and total in the object
           "start" => start,
           "total" => total,
