@@ -14,25 +14,7 @@ module ChefZero
         end
 
         def matches_values?(values)
-          values.any? do |value|
-            unless @from == "*"
-              case @from <=> value
-              when -1
-                return false
-              when 0
-                return false unless @from_inclusive
-              end
-            end
-            unless @to == "*"
-              case value <=> @to
-              when 1
-                return false
-              when 0
-                return false unless @to_inclusive
-              end
-            end
-            return true
-          end
+          values.any? { |value| above_from?(value) && below_to?(value) }
         end
 
         def matches_doc?(doc)
@@ -40,6 +22,22 @@ module ChefZero
         end
 
         DEFAULT_FIELD = "text".freeze
+
+        private
+
+        def above_from?(value)
+          return true if @from == "*"
+
+          cmp = value <=> @from
+          cmp == 1 || (cmp == 0 && @from_inclusive)
+        end
+
+        def below_to?(value)
+          return true if @to == "*"
+
+          cmp = value <=> @to
+          cmp == -1 || (cmp == 0 && @to_inclusive)
+        end
       end
     end
   end
