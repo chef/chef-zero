@@ -27,15 +27,7 @@ module ChefZero
         partial_results = full_results["rows"].map do |name, uri, doc, search_value|
           data = {}
           keys.each_pair do |key, path|
-            if path.size > 0
-              value = search_value
-              path.each do |path_part|
-                value = value[path_part] unless value.nil?
-              end
-              data[key] = value
-            else
-              data[key] = nil
-            end
+            data[key] = extract_path(search_value, path)
           end
           {
             "url" => uri,
@@ -52,6 +44,26 @@ module ChefZero
       end
 
       private
+
+      # Follows a partial search path the way erchef does: a missing key, an
+      # array, or a null along the way gives null, and trying to look inside a
+      # string, number or boolean gives an error value instead of failing the
+      # whole search.
+      def extract_path(value, path)
+        return nil if path.empty?
+
+        path.each do |path_part|
+          case value
+          when Hash
+            value = value[path_part]
+          when Array, nil
+            return nil
+          else
+            return "ERROR - Attribute does not exist"
+          end
+        end
+        value
+      end
 
       def bad_search_request(request)
         query_string = request.query_params["q"]
