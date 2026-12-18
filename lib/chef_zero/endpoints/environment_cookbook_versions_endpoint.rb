@@ -11,42 +11,39 @@ module ChefZero
         cookbook_names = list_data(request, request.rest_path[0..1] + ["cookbooks"])
 
         # Get the list of cookbooks and versions desired by the runlist
-        desired_versions = {}
         run_list = FFI_Yajl::Parser.parse(request.body)["run_list"]
-        run_list.each do |run_list_entry|
+        run_list_items = run_list.map do |run_list_entry|
           if run_list_entry =~ /(.+)::.+\@(.+)/ || run_list_entry =~ /(.+)\@(.+)/
-            raise RestErrorResponse.new(412, "No such cookbook: #{$1}") unless cookbook_names.include?($1)
-            raise RestErrorResponse.new(412, "No such cookbook version for cookbook #{$1}: #{$2}") unless list_data(request, request.rest_path[0..1] + ["cookbooks", $1]).include?($2)
-
-            desired_versions[$1] = [ $2 ]
+            [ $1, $2 ]
           else
-            desired_cookbook = run_list_entry.split("::")[0]
-            raise RestErrorResponse.new(412, "No such cookbook: #{desired_cookbook}") unless cookbook_names.include?(desired_cookbook)
-
-            desired_versions[desired_cookbook] = list_data(request, request.rest_path[0..1] + ["cookbooks", desired_cookbook])
+            [ run_list_entry.split("::")[0], nil ]
           end
         end
+
+        missing = run_list_items.map(&:first).uniq.reject { |name| cookbook_names.include?(name) }
+        raise RestErrorResponse.new(412, no_such_cookbooks_error(missing)) unless missing.empty?
 
         # Filter by environment constraints
         environment = FFI_Yajl::Parser.parse(get_data(request, request.rest_path[0..3]))
         environment_constraints = environment["cookbook_versions"] || {}
 
+        desired_versions = {}
+        run_list_items.each do |name, version|
+          versions = list_data(request, request.rest_path[0..1] + ["cookbooks", name])
+          desired_versions[name] = version ? versions & [ version ] : versions
+        end
         desired_versions.each_key do |name|
           desired_versions = filter_by_constraint(desired_versions, name, environment_constraints[name])
         end
 
+        no_versions = run_list_items.select { |name, _| desired_versions[name].empty? }
+        unless no_versions.empty?
+          raise RestErrorResponse.new(412, no_versions_error(no_versions.map { |item| run_list_constraint(*item) }.uniq))
+        end
+
         # Depsolve!
         solved, cookbook_obj_cache = depsolve(request, desired_versions.keys, desired_versions, environment_constraints)
-        unless solved
-          if @last_missing_dep && !cookbook_names.include?(@last_missing_dep)
-            return raise RestErrorResponse.new(412, "No such cookbook: #{@last_missing_dep}")
-          elsif @last_constraint_failure
-            return raise RestErrorResponse.new(412, "Could not satisfy version constraints for: #{@last_constraint_failure}")
-          else
-
-            return raise RestErrorResponse.new(412, "Unsolvable versions!")
-          end
-        end
+        raise RestErrorResponse.new(412, unsolvable_error(request, run_list_items, desired_versions, environment_constraints, cookbook_names)) unless solved
 
         result = {}
         solved.each_pair do |name, versions|
@@ -116,6 +113,55 @@ module ChefZero
           return [result, cookbook_obj_cache] if result
         end
         [nil, nil]
+      end
+
+      # Error bodies in the shape the Chef Infra Server's depsolver endpoint
+      # (chef_wm_depsolver) returns them.
+      def no_such_cookbooks_error(names)
+        noun = names.size == 1 ? "cookbook" : "cookbooks"
+        {
+          "message" => "Run list contains invalid items: no such #{noun} #{names.join(", ")}.",
+          "non_existent_cookbooks" => names,
+          "cookbooks_with_no_versions" => [],
+        }
+      end
+
+      def no_versions_error(constraints)
+        noun = constraints.size == 1 ? "cookbook" : "cookbooks"
+        {
+          "message" => "Run list contains invalid items: no versions match the constraints on #{noun} #{constraints.join(", ")}.",
+          "non_existent_cookbooks" => [],
+          "cookbooks_with_no_versions" => constraints,
+        }
+      end
+
+      def run_list_constraint(name, version)
+        version ? "(#{name} = #{version})" : "(#{name} >= 0.0.0)"
+      end
+
+      # Find the first run list item that can't be solved together with the
+      # ones before it, and report the cookbook the solver got stuck on.
+      def unsolvable_error(request, run_list_items, desired_versions, environment_constraints, cookbook_names)
+        culprit = run_list_items.first
+        names = []
+        run_list_items.each do |item|
+          culprit = item
+          names |= [ item.first ]
+          @last_missing_dep = nil
+          @last_constraint_failure = nil
+          solved, = depsolve(request, names, desired_versions.slice(*names), environment_constraints)
+          break unless solved
+        end
+
+        missing = @last_missing_dep && !cookbook_names.include?(@last_missing_dep) ? @last_missing_dep : nil
+        package = missing || @last_constraint_failure || culprit.first
+        which = missing ? ", which does not exist," : ""
+        {
+          "message" => "Unable to satisfy constraints on package #{package}#{which} due to solution constraint #{run_list_constraint(*culprit)}.",
+          "unsatisfiable_run_list_item" => run_list_constraint(*culprit),
+          "non_existent_cookbooks" => missing ? [ missing ] : [],
+          "most_constrained_cookbooks" => [],
+        }
       end
 
       def sort_versions(versions)
