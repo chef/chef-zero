@@ -1,5 +1,6 @@
 require "ffi_yajl" unless defined?(FFI_Yajl)
 require_relative "cookbooks_base"
+require_relative "../chef_data/data_normalizer"
 
 module ChefZero
   module Endpoints
@@ -19,15 +20,12 @@ module ChefZero
         get_data(request, environment_path)
 
         role = FFI_Yajl::Parser.parse(get_data(request, role_path))
+        role = ChefData::DataNormalizer.normalize_role(role, role_path[3])
         environment_name = environment_path[3]
         if environment_name == "_default"
           run_list = role["run_list"]
         else
-          if role["env_run_lists"]
-            run_list = role["env_run_lists"][environment_name]
-          else
-            run_list = nil
-          end
+          run_list = role["env_run_lists"][environment_name]
         end
         json_response(200, { "run_list" => run_list })
       end
