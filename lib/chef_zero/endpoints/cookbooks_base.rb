@@ -63,16 +63,15 @@ module ChefZero
         end
       end
 
+      # Every file in the recipes segment is a recipe, named like the Chef
+      # Infra Server does (chef_cookbook_version:qualified_recipe_names/2).
       def recipe_names(cookbook_name, cookbook)
-        cookbook["all_files"].inject([]) do |acc, file|
-          part, name = file["name"].split("/")
-          next acc unless part == "recipes" || File.extname(name) != ".rb"
+        (cookbook["all_files"] || []).inject([]) do |acc, file|
+          segment, name = file["name"].split("/", 2)
+          next acc unless segment == "recipes" && name
 
-          if name == "default.rb"
-            acc << cookbook_name
-          else
-            acc << "#{cookbook_name}::#{File.basename(name, ".rb")}"
-          end
+          recipe = File.basename(name, ".rb")
+          acc << (recipe == "default" ? cookbook_name : "#{cookbook_name}::#{recipe}")
         end
       end
     end
