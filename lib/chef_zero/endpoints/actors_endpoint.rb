@@ -37,7 +37,10 @@ module ChefZero
         request_body = parse_json(request.body)
         public_key = request_body["public_key"]
 
-        skip_key_create = !request.api_v0? && !request_body["create_key"]
+        # create_key asks for a key; it is not part of the stored actor.
+        create_key = request_body.key?("create_key")
+        skip_key_create = !request.api_v0? && !request_body.delete("create_key")
+        request.body = to_json(request_body) if create_key
 
         if !public_key && !skip_key_create
           private_key, public_key = server.gen_key_pair
